@@ -21,7 +21,7 @@ lob prints a QR code and a link for each link it has, labelled USB, Bluetooth an
 Beam sends data from a screen to a camera as a loop of QR codes. The format is base45 in QR alphanumeric mode, and missed frames come round again. It runs at about 2 to 6 KB/s, which suits text, links and small files.
 
 - Send from the terminal with `lob beam`, or from the page with the **Beam** button.
-- Catch on the page with **Catch**. Browsers allow the camera only on https or localhost. So catch on a phone from the https copy of `web/` (it installs as an offline app), or on the computer at `http://localhost:7878/<token>/`.
+- Catch on the page with **Catch**. Browsers allow the camera only on https or localhost. So on a phone, catch from **https://fordpepper.github.io/lob/**. Open it once and it is cached for good: it works offline and can be installed as an app, or on the computer at `http://localhost:7878/<token>/`.
 
 ## Build
 

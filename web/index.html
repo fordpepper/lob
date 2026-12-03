@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#EEF1EC">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>lob</title>
 <style>
 @font-face {
@@ -423,7 +424,7 @@ async function catchStart() {
   $('catchBig').textContent = 'Waiting for a beam';
   if (!isSecureContext || !navigator.mediaDevices) {
     $('catchBig').textContent = 'Camera unavailable';
-    $('catchSmall').textContent = 'Browsers only allow the camera on https pages or on the computer running lob (localhost). Catch from the installed lob app, or open lob on that computer.';
+    $('catchSmall').textContent = 'Browsers only allow the camera on https pages or on the computer running lob (localhost). Catch from the lob app at fordpepper.github.io/lob instead. It works offline once opened.';
     return;
   }
   try {
@@ -494,7 +495,11 @@ function finish() {
   $('cAgain').onclick = catchStart;
 }
 
-if (location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+  // Ask the browser not to evict the offline copy when storage runs low.
+  navigator.storage?.persist?.();
+}
 start();
 </script>
 </body>
