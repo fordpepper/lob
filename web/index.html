@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EEF1EC">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<title>lob</title>
+<style>
+@font-face {
+  font-family: Archivo; font-style: normal; font-display: swap;
+  font-weight: 100 900; font-stretch: 62% 125%;
+  src: url(archivo.woff2) format("woff2-variations");
+}
+:root {
+  --paper: #EEF1EC;
+  --ink: #1A1D24;
+  --graphite: #636A73;
+  --rule: #CDD3CB;
+  --cobalt: #2340E8;
+  --marker: #F2DE3A;
+  --wide: 125%;
+  --dock: 150px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 400 16px/1.45 Archivo, system-ui, sans-serif; font-stretch: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+main { max-width: 620px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 20px calc(var(--dock) + 40px); }
+
+/* The status sentence is the page's headline: it says what this device is linked to. */
+.status h1 {
+  margin: 0; font-size: clamp(34px, 10.5vw, 58px); line-height: .98;
+  font-weight: 780; font-stretch: var(--wide); letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+}
+.status p { margin: 10px 0 0; color: var(--graphite); max-width: 46ch; }
+.howto { margin-top: 44px; }
+.howto h2 { margin: 0 0 8px; font-size: 19px; font-weight: 700; font-stretch: 115%; border-bottom: 2px solid var(--ink); padding-bottom: 6px; }
+.howto ol { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+.howto li { counter-increment: s; display: flex; gap: 14px; padding: 12px 2px; }
+.howto li::before { content: counter(s); flex: none; width: 1.6em; font-weight: 800; font-stretch: var(--wide); color: var(--cobalt); }
+.howto code { font: inherit; font-weight: 600; }
+.status.lost h1 { color: var(--graphite); text-decoration: line-through 3px var(--ink); }
+
+.shared { margin-top: 44px; }
+.shared header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--ink); padding-bottom: 6px; }
+.shared h2 { margin: 0; font-size: 19px; font-weight: 700; font-stretch: 115%; }
+.shared header a { color: var(--cobalt); font-weight: 600; text-decoration: none; }
+.shared header a:hover { text-decoration: underline; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { border-bottom: 1px solid var(--rule); }
+.file { display: flex; align-items: center; gap: 14px; padding: 14px 2px; color: inherit; text-decoration: none; }
+.file:hover .name { text-decoration: underline; }
+.file .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.size { color: var(--graphite); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.file svg { flex: none; width: 18px; height: 18px; stroke: var(--cobalt); }
+.text { display: flex; gap: 14px; align-items: flex-start; padding: 14px 2px; }
+.text p { flex: 1; min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.text p a { color: var(--cobalt); }
+.copy { flex: none; background: none; border: 1.5px solid var(--ink); border-radius: 6px; padding: 3px 10px; cursor: pointer; font-size: 14px; font-weight: 600; }
+.empty { color: var(--graphite); padding: 16px 2px; }
+
+/* Dock: everything you do lives in the thumb zone. */
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  background: var(--paper); border-top: 2px solid var(--ink);
+  padding: 12px 20px max(14px, env(safe-area-inset-bottom));
+}
+.dock-in { max-width: 580px; margin: 0 auto; display: grid; gap: 10px; }
+.say { display: flex; gap: 8px; }
+.say textarea {
+  flex: 1; min-height: 48px; max-height: 30vh; resize: none; padding: 12px 14px;
+  border: 1.5px solid var(--ink); border-radius: 10px; background: #fff;
+}
+.say textarea::placeholder { color: var(--graphite); }
+.acts { display: flex; gap: 8px; }
+.btn {
+  min-height: 52px; padding: 0 18px; border-radius: 10px; cursor: pointer;
+  border: 1.5px solid var(--ink); background: none;
+  font-weight: 700; font-stretch: 112%; font-size: 17px;
+}
+.btn.primary { flex: 1; background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+.btn.primary:active { background: var(--ink); border-color: var(--ink); }
+.btn.grow { flex: 1; }
+.btn:disabled { opacity: .4; cursor: default; }
+input[type=file] { display: none; }
+
+/* Transfer band: a marker stroke sweeping across the dock as bytes move. */
+.band { position: relative; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; padding: 10px 14px 12px; background: #fff; }
+.band i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--marker); transition: width .25s linear; }
+.band > *:not(i) { position: relative; }
+.band b { display: block; font-size: clamp(30px, 9vw, 44px); line-height: 1; font-weight: 820; font-stretch: var(--wide); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.band span { display: block; margin-top: 4px; font-size: 14px; overflow-wrap: anywhere; }
+.note { font-size: 14px; color: var(--graphite); min-height: 1em; }
+.note.bad { color: #B3261E; }
+.note:empty { display: none; }
+
+/* Drop overlay (desktop) */
+.drop {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 32px;
+  background: var(--cobalt); color: #fff; pointer-events: none;
+}
+.drop p { margin: 0; font-size: clamp(40px, 9vw, 96px); line-height: .95; font-weight: 820; font-stretch: var(--wide); text-align: center; }
+
+/* Beam: full-screen sheet */
+.sheet {
+  position: fixed; inset: 0; z-index: 10; background: var(--paper); overflow: auto;
+  padding: max(16px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+}
+.sheet-in { max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; min-height: 100%; }
+.sheet-top { display: flex; justify-content: space-between; align-items: center; }
+.sheet-top h2 { margin: 0; font-size: 28px; font-weight: 800; font-stretch: var(--wide); }
+.choices { display: grid; gap: 10px; }
+.choice {
+  text-align: left; padding: 18px; border: 1.5px solid var(--ink); border-radius: 12px; background: #fff; cursor: pointer;
+}
+.choice b { display: block; font-size: 21px; font-weight: 750; font-stretch: 118%; }
+.choice span { color: var(--graphite); font-size: 15px; }
+#vShow, #vCatch { display: grid; gap: 14px; }
+.sheet .lede { margin: 0; color: var(--graphite); max-width: 46ch; }
+
+.qrwrap { background: #fff; border-radius: 12px; padding: 4%; display: grid; place-items: center; }
+.qrwrap canvas { width: 100%; max-width: min(78vh, 560px); aspect-ratio: 1; image-rendering: pixelated; }
+.speed { display: flex; gap: 6px; flex-wrap: wrap; }
+.speed button { border: 1.5px solid var(--ink); background: none; border-radius: 99px; padding: 6px 14px; cursor: pointer; font-weight: 600; font-size: 14px; }
+.speed button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+
+.cam { position: relative; border-radius: 12px; overflow: hidden; background: var(--ink); aspect-ratio: 1; }
+.cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cam::after { content: ""; position: absolute; inset: 12%; border: 3px solid var(--marker); border-radius: 8px; }
+.cells { display: flex; flex-wrap: wrap; gap: 3px; }
+.cells i { width: 10px; height: 10px; border-radius: 2px; border: 1.5px solid var(--rule); }
+.cells i.got { background: var(--ink); border-color: var(--ink); }
+.big { font-size: clamp(34px, 10vw, 52px); line-height: 1; font-weight: 820; font-stretch: var(--wide); font-variant-numeric: tabular-nums; letter-spacing: -.02em; margin: 0; }
+.caught { background: #fff; border: 1.5px solid var(--ink); border-radius: 12px; padding: 16px; display: grid; gap: 12px; }
+.caught p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) { .band i { transition: none; } }
+@media (hover: hover) and (pointer: fine) { .btn:hover { box-shadow: 0 0 0 1.5px var(--ink) inset; } .btn.primary:hover { box-shadow: none; background: #1a32c4; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="status" id="status" aria-live="polite">
+    <h1 id="title">Looking for lob</h1>
+    <p id="sub">&nbsp;</p>
+  </section>
+
+  <section class="howto" id="howto" hidden>
+    <h2>Big files without Wi-Fi</h2>
+    <ol>
+      <li><span>Run <code>lob</code> on the computer.</span></li>
+      <li><span>Connect the phone with a USB cable.</span></li>
+      <li><span>On the phone, turn on Settings, Hotspot &amp; tethering, USB tethering. It works without mobile data. Bluetooth tethering works too, only slower.</span></li>
+      <li><span>Scan the QR code lob prints. Files then move at cable speed.</span></li>
+    </ol>
+  </section>
+
+  <section class="shared" id="shared" hidden>
+    <header><h2>Shared</h2><a id="all" href="all.zip" download hidden>Download all</a></header>
+    <ul id="list"></ul>
+  </section>
+</main>
+
+<div class="dock" id="dock">
+  <div class="dock-in">
+    <div class="band" id="band" hidden><i></i><b id="bandBig"></b><span id="bandSmall"></span></div>
+    <div class="note" id="note" role="status"></div>
+    <div class="say">
+      <label for="txt" hidden>Text to send</label>
+      <textarea id="txt" rows="1" placeholder="Type or paste text"></textarea>
+      <button class="btn" id="sendText">Send</button>
+    </div>
+    <div class="acts">
+      <button class="btn primary" id="sendFiles">Send files</button>
+      <button class="btn" id="beamBtn">Beam</button>
+    </div>
+    <input type="file" id="pick" multiple>
+    <input type="file" id="pickBeam">
+  </div>
+</div>
+
+<div class="drop" id="drop" hidden><p id="dropText">Drop to send</p></div>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet-in">
+    <div class="sheet-top"><h2 id="sheetTitle">Beam</h2><button class="btn" id="closeSheet">Close</button></div>
+
+    <div id="vChoose" class="choices">
+      <p class="lede">Beam moves data from one screen to another device's camera. No cable, Wi-Fi or Bluetooth. It suits text, links and small files.</p>
+      <button class="choice" id="cFile"><b>Beam a file</b><span>This screen plays it as moving QR codes</span></button>
+      <button class="choice" id="cText"><b>Beam text</b><span>Sends what you typed in the text box</span></button>
+      <button class="choice" id="cCatch"><b>Catch</b><span>Point this camera at a beaming screen</span></button>
+    </div>
+
+    <div id="vShow" hidden>
+      <div class="qrwrap"><canvas id="qr" width="400" height="400"></canvas></div>
+      <p class="big" id="showBig"></p>
+      <p class="lede" id="showSmall"></p>
+      <div class="speed" role="group" aria-label="Beam speed">
+        <button data-fps="4">Steady</button><button data-fps="8" aria-pressed="true">Quick</button><button data-fps="14">Fast</button>
+      </div>
+    </div>
+
+    <div id="vCatch" hidden>
+      <div class="cam" id="camBox"><video id="video" playsinline muted></video></div>
+      <p class="big" id="catchBig">Waiting for a beam</p>
+      <p class="lede" id="catchSmall">Hold the camera so the moving code fills the yellow square.</p>
+      <div class="cells" id="cells" aria-hidden="true"></div>
+    </div>
+
+    <div id="vCaught" class="caught" hidden></div>
+  </div>
+</div>
+
+<script src="lib/qrcode.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const human = n => { const u = ['B','KB','MB','GB','TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : n) + ' ' + u[i]; };
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const linkify = s => s.replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const dlIcon = '<svg viewBox="0 0 18 18" fill="none" stroke-width="2" aria-hidden="true"><path d="M9 2v11M4 8.5 9 13.5 14 8.5M3 16.5h12"/></svg>';
+let host = '', linked = false, items = [];
+
+function note(msg, bad) { $('note').textContent = msg || ''; $('note').className = 'note' + (bad ? ' bad' : ''); }
+function setStatus(title, sub, lost) { $('title').textContent = title; $('sub').textContent = sub; $('status').className = 'status' + (lost ? ' lost' : ''); }
+function copy(t, btn) {
+  const done = () => { btn.textContent = 'Copied'; setTimeout(() => btn.textContent = 'Copy', 1400); };
+  if (navigator.clipboard && isSecureContext) return navigator.clipboard.writeText(t).then(done);
+  const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done();
+}
+
+// ---- Linked mode: talking to a running lob ----
+const VIA = { 'USB': 'By USB cable', 'Bluetooth': 'By Bluetooth', 'Wi-Fi': 'Over Wi-Fi', 'Ethernet': 'By Ethernet cable', 'VPN': 'Over a VPN', 'this device': 'On this device', 'Network': 'Over the local network' };
+async function start() {
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2500);
+    const h = await (await fetch('hello', { signal: ctl.signal })).json();
+    host = h.host || 'lob'; linked = true;
+    setStatus('Linked to ' + host, (VIA[h.via] || 'Linked') + '. Files you send are saved there, and anything shared shows up below.');
+    $('shared').hidden = false;
+    $('dropText').textContent = 'Drop to send to ' + host;
+    listen();
+  } catch {
+    standalone();
+  }
+}
+function listen() {
+  const es = new EventSource('events');
+  es.onmessage = e => { if ($('status').classList.contains('lost')) setStatus('Linked to ' + host, 'Back again.'); render(JSON.parse(e.data) || []); };
+  es.onerror = () => setStatus('Link lost', `Check the cable or tether. lob has to keep running on ${host}. This page reconnects by itself.`, true);
+}
+function render(list) {
+  items = list;
+  $('all').hidden = list.filter(i => i.kind !== 'text').length < 2;
+  if (!list.length) { $('list').innerHTML = '<li class="empty">Nothing shared yet. Send a file or some text and it shows up here on every linked device.</li>'; return; }
+  $('list').innerHTML = list.slice().reverse().map(i => i.kind === 'text'
+    ? `<li class="text"><p>${linkify(esc(i.text))}</p><button class="copy" data-id="${i.id}">Copy</button></li>`
+    : `<li><a class="file" href="f/${i.id}" download><span class="name">${esc(i.name)}</span><span class="size">${human(i.size)}</span>${dlIcon}</a></li>`).join('');
+}
+$('list').onclick = e => { const id = e.target.dataset.id; if (id != null) copy(items[id].text, e.target); };
+
+// No lob behind this page (installed app, or lob not running): beam is all there is.
+function standalone() {
+  setStatus('No link', 'Beam text and small files from this screen to another camera, or catch them here.');
+  $('howto').hidden = false;
+  $('sendFiles').textContent = 'Beam a file';
+  $('sendFiles').onclick = () => $('pickBeam').click();
+  $('sendText').textContent = 'Beam';
+  $('beamBtn').textContent = 'Catch';
+  $('beamBtn').onclick = () => { openSheet(); catchStart(); };
+}
+
+// ---- Uploads: one raw PUT per file, written straight to disk on the other end ----
+let queue = [], busy = false, total = 0;
+function enqueue(files) {
+  if (!files.length) return;
+  if (!linked) return beamFile(files[0]);
+  queue.push(...files); total += files.length; if (!busy) next();
+}
+function band(frac, big, small) {
+  $('band').hidden = false; $('band').querySelector('i').style.width = (100 * frac) + '%';
+  $('bandBig').textContent = big; $('bandSmall').textContent = small;
+}
+function next() {
+  const f = queue.shift();
+  if (!f) { busy = false; total = 0; setTimeout(() => { if (!busy) $('band').hidden = true; }, 900); return; }
+  busy = true; note('');
+  const x = new XMLHttpRequest(), t0 = performance.now(), nth = total - queue.length;
+  let rate = 0;
+  x.open('PUT', 'up?name=' + encodeURIComponent(f.name));
+  x.upload.onprogress = e => {
+    const s = (performance.now() - t0) / 1000;
+    if (s > .3) rate = e.loaded / s;
+    band(e.loaded / (e.total || 1), rate ? human(rate) + '/s' : 'Sending', `${f.name}, ${human(e.loaded)} of ${human(e.total)}` + (total > 1 ? `. File ${nth} of ${total}.` : ''));
+  };
+  x.onload = () => {
+    if (x.status < 300) { band(1, 'Sent', `${f.name} is on ${host}.`); }
+    else { note(`${f.name} didn't arrive: ${x.responseText.trim() || x.status}. Try sending it again.`, true); }
+    next();
+  };
+  x.onerror = () => { note(`${f.name} didn't arrive. The link dropped. Reconnect and send it again.`, true); $('band').hidden = true; next(); };
+  x.send(f);
+}
+$('sendFiles').onclick = () => $('pick').click();
+$('pick').onchange = e => { enqueue([...e.target.files]); e.target.value = ''; };
+$('pickBeam').onchange = e => { if (e.target.files[0]) beamFile(e.target.files[0]); e.target.value = ''; };
+
+let dragDepth = 0;
+addEventListener('dragenter', e => { if (e.dataTransfer.types.includes('Files')) { dragDepth++; $('drop').hidden = false; } });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop').hidden = true; } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').hidden = true; enqueue([...e.dataTransfer.files]); });
+
+function sendText() {
+  const v = $('txt').value.trim(); if (!v) { $('txt').focus(); return; }
+  if (!linked) return beamText(v);
+  fetch('text', { method: 'POST', body: v })
+    .then(r => { if (!r.ok) throw 0; $('txt').value = ''; grow(); note('Text sent.'); })
+    .catch(() => note("The text didn't go through. Check the link and send it again.", true));
+}
+function grow() { const t = $('txt'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 3 + 'px'; }
+$('txt').oninput = grow;
+$('txt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); } };
+$('sendText').onclick = sendText;
+
+// ---- Beam ----
+// Frame: "LB1:<id>:<index>:<total>:<base45>" in QR alphanumeric mode. Frame 0 is JSON metadata.
+// Same format as `lob beam` in the terminal (beam.go); keep CHUNK in step.
+const B45 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:', CHUNK = 450;
+function b45enc(b) {
+  let s = '';
+  for (let i = 0; i + 1 < b.length; i += 2) { const n = b[i] * 256 + b[i + 1]; s += B45[n % 45] + B45[(n / 45 | 0) % 45] + B45[n / 2025 | 0]; }
+  if (b.length % 2) { const n = b[b.length - 1]; s += B45[n % 45] + B45[n / 45 | 0]; }
+  return s;
+}
+function b45dec(s) {
+  const out = new Uint8Array(Math.floor(s.length / 3) * 2 + (s.length % 3 ? 1 : 0)); let o = 0;
+  for (let i = 0; i < s.length; i += 3) {
+    const c = B45.indexOf(s[i]), d = B45.indexOf(s[i + 1]);
+    if (i + 2 < s.length) { const n = c + d * 45 + B45.indexOf(s[i + 2]) * 2025; out[o++] = n >> 8; out[o++] = n & 255; }
+    else out[o++] = c + d * 45;
+  }
+  return out;
+}
+function frames(name, mime, data, text) {
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(4)), v => B45[v % 36]).join('');
+  const n = 1 + Math.ceil(data.length / CHUNK);
+  const meta = new TextEncoder().encode(JSON.stringify({ n: name, s: data.length, m: mime, t: text }));
+  const out = [`LB1:${id}:0:${n}:${b45enc(meta)}`];
+  for (let i = 1; i < n; i++) out.push(`LB1:${id}:${i}:${n}:${b45enc(data.subarray((i - 1) * CHUNK, i * CHUNK))}`);
+  return out;
+}
+
+let view = '', timer = 0, fps = 8, wake = null, stream = null, scanning = false;
+function show(v) { for (const k of ['vChoose', 'vShow', 'vCatch', 'vCaught']) $(k).hidden = k !== v; view = v; }
+function openSheet() { $('sheet').hidden = false; show('vChoose'); $('closeSheet').focus(); }
+function closeSheet() { stopAll(); $('sheet').hidden = true; $('beamBtn').focus(); }
+function stopAll() {
+  clearTimeout(timer); timer = 0; scanning = false;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (wake) { wake.release().catch(() => {}); wake = null; }
+}
+$('beamBtn').onclick = openSheet;
+$('closeSheet').onclick = closeSheet;
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
+$('cFile').onclick = () => $('pickBeam').click();
+$('cText').onclick = () => { const v = $('txt').value.trim(); if (v) beamText(v); else { closeSheet(); $('txt').focus(); note('Type the text first, then tap Beam.'); } };
+$('cCatch').onclick = catchStart;
+document.querySelector('.speed').onclick = e => {
+  const f = +e.target.dataset.fps; if (!f) return; fps = f;
+  document.querySelectorAll('.speed button').forEach(b => b.setAttribute('aria-pressed', b === e.target));
+  beamInfo();
+};
+
+let beamList = [], beamName = '';
+function beamText(t) { beamStart(frames('text', 'text/plain', new TextEncoder().encode(t), true), 'your text'); }
+async function beamFile(f) {
+  if (f.size > 20 * 1024 * 1024) return note(`${f.name} is ${human(f.size)}, too big to beam. Connect a cable and send it with lob instead.`, true);
+  beamStart(frames(f.name, f.type, new Uint8Array(await f.arrayBuffer()), false), f.name);
+}
+function beamInfo() {
+  const secs = Math.ceil(beamList.length / fps);
+  $('showSmall').textContent = `Beaming ${beamName}. One full loop takes ${secs < 90 ? secs + ' s' : Math.round(secs / 60) + ' min'}. It repeats until the other side has every frame. Keep this screen bright.`;
+}
+async function beamStart(list, name) {
+  stopAll(); $('sheet').hidden = false; show('vShow');
+  beamList = list; beamName = name; beamInfo();
+  try { wake = await navigator.wakeLock?.request('screen'); } catch {}
+  let k = 0, i = 0;
+  const tick = () => {
+    // Frame 0 (what is coming) returns every 8 frames so a late camera starts quickly.
+    let f;
+    if (list.length === 1 || k % 8 === 0) f = 0; else { i = i % (list.length - 1) + 1; f = i; }
+    k++;
+    drawQR(list[f]);
+    $('showBig').textContent = `${f + 1} / ${list.length}`;
+    timer = setTimeout(tick, 1000 / fps);
+  };
+  tick();
+}
+function drawQR(text) {
+  const q = qrcode(0, 'L'); q.addData(text, 'Alphanumeric'); q.make();
+  const n = q.getModuleCount(), c = $('qr'), px = Math.floor(c.width / (n + 4)), off = (c.width - px * n) / 2, g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(off + x * px, off + y * px, px, px);
+}
+
+// Catch: camera -> QR frames -> file
+let got = null;
+async function catchStart() {
+  stopAll(); $('sheet').hidden = false; show('vCatch'); got = null; $('cells').innerHTML = '';
+  $('catchBig').textContent = 'Waiting for a beam';
+  if (!isSecureContext || !navigator.mediaDevices) {
+    $('catchBig').textContent = 'Camera unavailable';
+    $('catchSmall').textContent = 'Browsers only allow the camera on https pages or on the computer running lob (localhost). Catch from the installed lob app, or open lob on that computer.';
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+  } catch (e) {
+    $('catchBig').textContent = 'No camera access';
+    $('catchSmall').textContent = 'Allow the camera for this page in the browser settings, then tap Catch again.';
+    return;
+  }
+  const v = $('video'); v.srcObject = stream; await v.play();
+  const detect = await decoder();
+  scanning = true;
+  const loop = async () => {
+    if (!scanning) return;
+    try { const t = await detect(v); if (t) take(t); } catch {}
+    if (scanning) requestAnimationFrame(loop);
+  };
+  loop();
+}
+async function decoder() {
+  if ('BarcodeDetector' in window) {
+    try {
+      if ((await BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
+        const bd = new BarcodeDetector({ formats: ['qr_code'] });
+        return async v => (await bd.detect(v))[0]?.rawValue;
+      }
+    } catch {}
+  }
+  if (!window.jsQR) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/jsQR.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  return async v => {
+    // Scan the centre square at a size jsQR handles quickly.
+    const s = Math.min(v.videoWidth, v.videoHeight); if (!s) return;
+    const d = Math.min(s, 720); c.width = c.height = d;
+    g.drawImage(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, d, d);
+    return jsQR(g.getImageData(0, 0, d, d).data, d, d, { inversionAttempts: 'dontInvert' })?.data;
+  };
+}
+function take(t) {
+  const m = /^LB1:([0-9A-Z]{4}):(\d+):(\d+):([0-9A-Z $%*+\-./:]*)$/.exec(t); if (!m) return;
+  const [, id, i, n] = m, idx = +i, tot = +n;
+  if (!got || got.id !== id) {
+    got = { id, n: tot, parts: new Array(tot), have: 0, t0: performance.now() };
+    $('cells').innerHTML = '<i></i>'.repeat(tot);
+  }
+  if (got.parts[idx] || idx >= got.n) return;
+  got.parts[idx] = b45dec(m[4]); got.have++;
+  $('cells').children[idx].className = 'got';
+  if (idx === 0) got.meta = JSON.parse(new TextDecoder().decode(got.parts[0]));
+  const what = got.meta ? (got.meta.t ? 'text' : `${got.meta.n}, ${human(got.meta.s)}`) : 'Reading';
+  $('catchBig').textContent = `${got.have} / ${got.n}`;
+  $('catchSmall').textContent = `${what}. Missed frames come round again, so just keep holding.`;
+  if (got.have === got.n) finish();
+}
+function finish() {
+  stopAll();
+  const { meta, parts } = got, data = new Uint8Array(meta.s); let o = 0;
+  for (let i = 1; i < parts.length; i++) { data.set(parts[i], o); o += parts[i].length; }
+  const box = $('vCaught'); show('vCaught');
+  if (meta.t) {
+    const t = new TextDecoder().decode(data);
+    box.innerHTML = `<p class="big">Caught</p><p>${linkify(esc(t))}</p><div class="acts"><button class="btn primary" id="cCopy">Copy</button><button class="btn" id="cAgain">Catch another</button></div>`;
+    $('cCopy').onclick = e => copy(t, e.target);
+  } else {
+    const url = URL.createObjectURL(new Blob([data], { type: meta.m || 'application/octet-stream' }));
+    box.innerHTML = `<p class="big">Caught</p><p>${esc(meta.n)}, ${human(meta.s)}</p><div class="acts"><a class="btn primary" style="display:grid;place-items:center;text-decoration:none" href="${url}" download="${esc(meta.n)}">Save file</a><button class="btn" id="cAgain">Catch another</button></div>`;
+  }
+  $('cAgain').onclick = catchStart;
+}
+
+if (location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+start();
+</script>
+</body>
+</html>

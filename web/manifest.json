@@ -1,0 +1,10 @@
+{
+  "name": "lob",
+  "short_name": "lob",
+  "description": "Move files and text between devices with no internet: over a cable, Bluetooth, or screen to camera.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#EEF1EC",
+  "theme_color": "#EEF1EC",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

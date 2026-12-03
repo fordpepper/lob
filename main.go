@@ -5,7 +5,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"crypto/rand"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,8 +24,8 @@ import (
 	"rsc.io/qr"
 )
 
-//go:embed index.html
-var page []byte
+//go:embed web
+var webFS embed.FS
 
 type item struct {
 	ID   int    `json:"id"`
@@ -66,11 +67,25 @@ func get(id string) *item {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "beam" {
+		beamMain(os.Args[2:])
+		return
+	}
 	flag.StringVar(&outDir, "o", ".", "folder for received files")
 	port := flag.Int("p", 7878, "port (falls back to a random one if busy)")
 	host := flag.String("host", "", "address to show in the link (auto-detected)")
 	flag.Usage = func() {
-		fmt.Fprint(os.Stderr, "usage: lob [-o dir] [-p port] [files or folders to offer...]\n\nOpen the printed link (or scan the QR) on any device on the same network or hotspot.\nType a line here and press Enter to send it as text.\n\n")
+		fmt.Fprint(os.Stderr, `usage: lob [-o dir] [-p port] [files or folders to offer...]
+       lob beam [-fps n] file        (or: lob beam -t "text")
+
+lob shares over any link to another device, no internet or Wi-Fi needed:
+  USB      plug the phone in, turn on Settings > Hotspot & tethering > USB tethering
+  Bluetooth  pair, then turn on Bluetooth tethering on the phone and connect to it
+  Wi-Fi / hotspot / Ethernet also work.
+Open the printed link or scan the QR. Type a line here and press Enter to send it as text.
+With no link at all, "lob beam" plays a file as animated QR codes for a phone camera to catch.
+
+`)
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -105,31 +120,55 @@ func main() {
 	tok := token()
 	base := "/" + tok + "/"
 
-	ips := lanIPs()
-	if *host != "" {
-		ips = []string{*host}
+	host0 := *host
+	show := func(ls []link) {
+		if host0 != "" {
+			ls = []link{{host0, "address"}}
+		}
+		if len(ls) == 0 {
+			fmt.Printf("\n No link yet. Plug in a phone and turn on USB tethering,\n or connect over Bluetooth tethering, Wi-Fi or a hotspot.\n Listening on port %d. The link appears here when a connection comes up.\n\n", p)
+			return
+		}
+		printQR(fmt.Sprintf("http://%s:%d%s", ls[0].ip, p, base))
+		for _, l := range ls {
+			fmt.Printf(" %-10s http://%s:%d%s\n", l.kind, l.ip, p, base)
+		}
+		fmt.Println()
 	}
-	if len(ips) == 0 {
-		ips = []string{"127.0.0.1"}
-	}
-	url := fmt.Sprintf("http://%s:%d%s", ips[0], p, base)
-	printQR(url)
-	fmt.Println(" " + url)
-	for _, ip := range ips[1:] {
-		fmt.Printf(" http://%s:%d%s\n", ip, p, base)
-	}
+	cur := lanLinks()
+	show(cur)
 	od, _ := filepath.Abs(outDir)
-	fmt.Printf(" saving to %s\n\n", od)
+	fmt.Printf(" Saving to %s\n\n", od)
+	if host0 == "" {
+		go func() { // new cable or tether plugged in: print its link
+			for range time.Tick(2 * time.Second) {
+				next := lanLinks()
+				var fresh []link
+				for _, l := range next {
+					if !hasIP(cur, l.ip) {
+						fresh = append(fresh, l)
+					}
+				}
+				cur = next
+				if len(fresh) > 0 {
+					fmt.Printf(" New link: %s\n", fresh[0].kind)
+					show(fresh)
+				}
+			}
+		}()
+	}
 
 	go readStdin()
 
+	sub, _ := fs.Sub(webFS, "web")
+	static := http.StripPrefix(base, http.FileServer(http.FS(sub)))
 	mux := http.NewServeMux()
 	mux.HandleFunc(base, func(w http.ResponseWriter, r *http.Request) {
 		rest := strings.TrimPrefix(r.URL.Path, base)
 		switch {
-		case rest == "":
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Write(page)
+		case rest == "hello":
+			hn, _ := os.Hostname()
+			json.NewEncoder(w).Encode(map[string]string{"host": hn, "via": linkKindFor(remoteHost(r))})
 		case rest == "events":
 			events(w, r)
 		case rest == "up" && r.Method == http.MethodPut:
@@ -145,7 +184,7 @@ func main() {
 		case strings.HasPrefix(rest, "f/"):
 			download(w, r, strings.TrimPrefix(rest, "f/"))
 		default:
-			http.NotFound(w, r)
+			static.ServeHTTP(w, r)
 		}
 	})
 	srv := &http.Server{Handler: mux}
@@ -327,64 +366,128 @@ func dirSize(root string) (n int64) {
 	return
 }
 
-func lanIPs() (out []string) {
-	seen := map[string]bool{}
-	addIP := func(ip net.IP) {
-		if ip4 := ip.To4(); ip4 != nil && !ip4.IsLoopback() && !ip4.IsLinkLocalUnicast() && !seen[ip4.String()] {
-			seen[ip4.String()] = true
-			if ip4.IsPrivate() {
-				out = append([]string{ip4.String()}, out...)
-			} else {
-				out = append(out, ip4.String())
-			}
+type link struct{ ip, kind string }
+
+func hasIP(ls []link, ip string) bool {
+	for _, l := range ls {
+		if l.ip == ip {
+			return true
 		}
 	}
-	if addrs, err := net.InterfaceAddrs(); err == nil {
-		for _, a := range addrs {
-			if n, ok := a.(*net.IPNet); ok {
-				addIP(n.IP)
+	return false
+}
+
+// kindOf names a link by its interface name, as a person would call it.
+func kindOf(name string) string {
+	n := strings.ToLower(name)
+	has := func(ps ...string) bool {
+		for _, p := range ps {
+			if strings.HasPrefix(n, p) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("usb", "rndis", "enx") || (strings.HasPrefix(n, "en") && strings.Contains(n, "u")):
+		return "USB"
+	case has("bnep", "bt-pan", "pan"):
+		return "Bluetooth"
+	case has("wl", "wifi", "ath", "ra"):
+		return "Wi-Fi"
+	case has("tailscale", "tun", "wg", "zt", "utun", "ppp"):
+		return "VPN"
+	case has("en", "eth"):
+		return "Ethernet"
+	}
+	return "Network"
+}
+
+var rank = map[string]int{"USB": 0, "Bluetooth": 1, "Ethernet": 2, "Wi-Fi": 3, "Network": 4, "VPN": 5}
+
+func lanLinks() (out []link) {
+	ifs, err := net.Interfaces()
+	if err == nil {
+		for _, in := range ifs {
+			if in.Flags&net.FlagUp == 0 || in.Flags&net.FlagLoopback != 0 {
+				continue
+			}
+			addrs, _ := in.Addrs()
+			for _, a := range addrs {
+				if n, ok := a.(*net.IPNet); ok {
+					if ip := n.IP.To4(); ip != nil && !ip.IsLinkLocalUnicast() {
+						out = append(out, link{ip.String(), kindOf(in.Name)})
+					}
+				}
 			}
 		}
 	}
 	// Android blocks interface listing for apps (Termux); ask the routing table instead.
-	// UDP "dial" sends nothing.
+	// A UDP "dial" sends nothing.
 	if len(out) == 0 {
-		for _, t := range []string{"8.8.8.8:9", "192.168.43.1:9", "192.168.1.1:9", "10.0.0.1:9"} {
+		for _, t := range []string{"8.8.8.8:9", "192.168.42.129:9", "192.168.44.1:9", "192.168.43.1:9", "10.0.0.1:9"} {
 			if c, err := net.Dial("udp4", t); err == nil {
-				addIP(c.LocalAddr().(*net.UDPAddr).IP)
+				ip := c.LocalAddr().(*net.UDPAddr).IP.String()
 				c.Close()
+				if !hasIP(out, ip) && ip != "127.0.0.1" {
+					out = append(out, link{ip, "Network"})
+				}
 			}
 		}
 	}
+	sort.SliceStable(out, func(i, j int) bool { return rank[out[i].kind] < rank[out[j].kind] })
 	return
 }
 
-func printQR(s string) {
-	c, err := qr.Encode(s, qr.L)
-	if err != nil {
-		return
+// linkKindFor says which link a client reached us over.
+func linkKindFor(remote string) string {
+	ip := net.ParseIP(remote)
+	if ip == nil {
+		return ""
 	}
-	black := func(x, y int) bool { return x >= 0 && y >= 0 && x < c.Size && y < c.Size && c.Black(x, y) }
-	fmt.Println()
+	if ip.IsLoopback() {
+		return "this device"
+	}
+	ifs, _ := net.Interfaces()
+	for _, in := range ifs {
+		addrs, _ := in.Addrs()
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.Contains(ip) {
+				return kindOf(in.Name)
+			}
+		}
+	}
+	return ""
+}
+
+func printQR(s string) {
+	if c, err := qr.Encode(s, qr.L); err == nil {
+		fmt.Print("\n" + qrText(c))
+	}
+}
+
+// qrText draws dark modules in black on an explicit white background, two rows per line,
+// so it scans the same on light and dark terminals.
+func qrText(c *qr.Code) string {
+	dark := func(x, y int) bool { return x >= 0 && y >= 0 && x < c.Size && y < c.Size && c.Black(x, y) }
+	var b strings.Builder
 	for y := -2; y < c.Size+2; y += 2 {
-		var b strings.Builder
-		b.WriteString(" ")
+		b.WriteString(" \x1b[30;107m")
 		for x := -2; x < c.Size+2; x++ {
-			// light-on-dark terminals: draw the light modules
-			top, bot := !black(x, y), !black(x, y+1)
-			switch {
-			case top && bot:
+			switch t, u := dark(x, y), dark(x, y+1); {
+			case t && u:
 				b.WriteString("█")
-			case top:
+			case t:
 				b.WriteString("▀")
-			case bot:
+			case u:
 				b.WriteString("▄")
 			default:
 				b.WriteString(" ")
 			}
 		}
-		fmt.Println(b.String())
+		b.WriteString("\x1b[0m\n")
 	}
+	return b.String()
 }
 
 func human(n int64) string {
