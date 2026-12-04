@@ -18,14 +18,20 @@ lob prints a QR code and a link for each link it has, labelled USB, Bluetooth an
 
 ## Beam (no link at all)
 
-Beam sends data from a screen to a camera as a loop of QR codes. The format is base45 in QR alphanumeric mode, and missed frames come round again. It runs at about 2 to 6 KB/s, which suits text, links and small files.
+Beam sends data from a screen to a camera as a stream of QR codes.
 
-- Send from the terminal with `lob beam`, or from the page with the **Beam** button.
-- Catch on the page with **Catch**. Browsers allow the camera only on https or localhost. So on a phone, catch from **https://fordpepper.github.io/lob/**. Open it once and it is cached for good: it works offline and can be installed as an app, or on the computer at `http://localhost:7878/<token>/`.
+1. **Line up.** The first code stays still, at the same size as every code that follows. The catching side says *Lined up* once it can read it, and shows how many codes a second it manages.
+2. **Stream.** Every code is new: a fountain code (XOR mixes of blocks, decoded by Gaussian elimination) means *any* codes will do, in any order, so missed or torn frames cost only their share of time. The catcher needs barely more codes than the data fills.
+3. **Save.** Several files can go in one beam; small ones go first, and each can be saved the moment it's complete. A file still coming in can be saved up to the part already caught.
+
+Code sizes: 0.8, 1.4, 2 or 2.8 KB per code (QR versions 20, 27, 33, 40, level L, base45 in alphanumeric mode). Speeds: 5 to 30 codes a second, switched only on display refreshes so a camera never catches half of one code over another. At 2.8 KB and 30 codes a second that's up to ~80 KB/s; real speed depends on the camera, light and how steady you hold it.
+
+- Send from the page (**Beam**) or the terminal: `lob beam [-size 20] [-fps 10] files...`. Enter starts and pauses.
+- Catch on the page (**Catch**). Decoding runs zxing-cpp (WebAssembly) in background workers. Browsers allow the camera only on https or localhost, so on a phone catch from **https://fordpepper.github.io/lob/**: open it once and it is cached for good, works offline, and can be installed as an app.
 
 ## Build
 
 `./build.sh` puts static binaries in `dist/` for Linux (amd64, arm64, arm), Android arm64 (runs in Termux), Windows and macOS. `web/` is embedded into the binary and is also a standalone PWA that can be served from any https host.
 
 No sounds. lob doesn't announce itself on the network, and the link carries a random token.
-Bundled: Archivo (OFL), jsQR (Apache-2.0), qrcode-generator (MIT).
+Bundled: Archivo (OFL), zxing-wasm (MIT) with zxing-cpp (Apache-2.0), qrcode-generator (MIT, patched with a fixed-mask fast path).

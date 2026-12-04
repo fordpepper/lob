@@ -115,7 +115,7 @@ input[type=file] { display: none; }
 /* Beam: full-screen sheet */
 .sheet {
   position: fixed; inset: 0; z-index: 10; background: var(--paper); overflow: auto;
-  padding: max(16px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  padding: max(14px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
 }
 .sheet-in { max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; min-height: 100%; }
 .sheet-top { display: flex; justify-content: space-between; align-items: center; }
@@ -127,25 +127,38 @@ input[type=file] { display: none; }
 .choice b { display: block; font-size: 21px; font-weight: 750; font-stretch: 118%; }
 .choice span { color: var(--graphite); font-size: 15px; }
 #vShow, #vCatch { display: grid; gap: 14px; }
-.sheet .lede { margin: 0; color: var(--graphite); max-width: 46ch; }
+.sheet .lede { margin: 0; color: var(--graphite); max-width: 52ch; }
 
-.qrwrap { background: #fff; border-radius: 12px; padding: 4%; display: grid; place-items: center; }
-.qrwrap canvas { width: 100%; max-width: min(78vh, 560px); aspect-ratio: 1; image-rendering: pixelated; }
-.speed { display: flex; gap: 6px; flex-wrap: wrap; }
-.speed button { border: 1.5px solid var(--ink); background: none; border-radius: 99px; padding: 6px 14px; cursor: pointer; font-weight: 600; font-size: 14px; }
-.speed button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+/* The code sits on white with a generous quiet zone; the canvas holds one pixel per module. */
+.qrwrap { background: #fff; border-radius: 12px; display: grid; place-items: center; padding: 2%; }
+.qrwrap canvas { width: 100%; max-width: min(72vh, 620px); aspect-ratio: 1; image-rendering: pixelated; image-rendering: crisp-edges; }
+.opts { display: grid; gap: 8px; }
+.opt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.opt > span { width: 5.5em; font-weight: 600; font-size: 14px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg button { border: 1.5px solid var(--ink); background: none; border-radius: 99px; padding: 6px 13px; cursor: pointer; font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+.seg button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.seg button:disabled { opacity: .35; cursor: default; }
 
 .cam { position: relative; border-radius: 12px; overflow: hidden; background: var(--ink); aspect-ratio: 1; }
 .cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cam::after { content: ""; position: absolute; inset: 12%; border: 3px solid var(--marker); border-radius: 8px; }
-.cells { display: flex; flex-wrap: wrap; gap: 3px; }
-.cells i { width: 10px; height: 10px; border-radius: 2px; border: 1.5px solid var(--rule); }
-.cells i.got { background: var(--ink); border-color: var(--ink); }
+.cam::after { content: ""; position: absolute; inset: 8%; border: 3px solid var(--marker); border-radius: 8px; transition: border-color .2s; }
+.cam.locked::after { border-color: var(--cobalt); border-width: 5px; }
 .big { font-size: clamp(34px, 10vw, 52px); line-height: 1; font-weight: 820; font-stretch: var(--wide); font-variant-numeric: tabular-nums; letter-spacing: -.02em; margin: 0; }
-.caught { background: #fff; border: 1.5px solid var(--ink); border-radius: 12px; padding: 16px; display: grid; gap: 12px; }
-.caught p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-@media (prefers-reduced-motion: reduce) { .band i { transition: none; } }
+.got { border-top: 2px solid var(--ink); }
+.got li { display: grid; grid-template-columns: 1fr 7.5em; gap: 4px 12px; align-items: center; padding: 12px 2px; border-bottom: 1px solid var(--rule); }
+.got .name { overflow-wrap: anywhere; font-weight: 500; }
+.got .size { grid-column: 1; font-size: 14px; }
+.got button, .got a.btn { grid-row: 1 / span 2; grid-column: 2; width: 100%; min-height: 40px; font-size: 15px; padding: 0 14px; display: grid; place-items: center; text-decoration: none; color: inherit; }
+.got button.primary { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+.got .bar { grid-column: 1; height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
+.got .bar i { display: block; height: 100%; background: var(--marker); box-shadow: inset 0 0 0 1px rgba(26,29,36,.25); }
+.got .bar.full i { background: var(--ink); box-shadow: none; }
+.caught-text { background: #fff; border: 1.5px solid var(--ink); border-radius: 12px; padding: 16px; display: grid; gap: 12px; }
+.caught-text p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) { .band i, .cam::after { transition: none; } }
 @media (hover: hover) and (pointer: fine) { .btn:hover { box-shadow: 0 0 0 1.5px var(--ink) inset; } .btn.primary:hover { box-shadow: none; background: #1a32c4; } }
 </style>
 </head>
@@ -186,7 +199,7 @@ input[type=file] { display: none; }
       <button class="btn" id="beamBtn">Beam</button>
     </div>
     <input type="file" id="pick" multiple>
-    <input type="file" id="pickBeam">
+    <input type="file" id="pickBeam" multiple>
   </div>
 </div>
 
@@ -197,33 +210,37 @@ input[type=file] { display: none; }
     <div class="sheet-top"><h2 id="sheetTitle">Beam</h2><button class="btn" id="closeSheet">Close</button></div>
 
     <div id="vChoose" class="choices">
-      <p class="lede">Beam moves data from one screen to another device's camera. No cable, Wi-Fi or Bluetooth. It suits text, links and small files.</p>
-      <button class="choice" id="cFile"><b>Beam a file</b><span>This screen plays it as moving QR codes</span></button>
+      <p class="lede">Beam moves data from this screen to another device's camera. No cable, Wi-Fi or Bluetooth.</p>
+      <button class="choice" id="cFile"><b>Beam files</b><span>Pick one or more. Each can be saved as soon as it's through.</span></button>
       <button class="choice" id="cText"><b>Beam text</b><span>Sends what you typed in the text box</span></button>
       <button class="choice" id="cCatch"><b>Catch</b><span>Point this camera at a beaming screen</span></button>
     </div>
 
     <div id="vShow" hidden>
-      <div class="qrwrap"><canvas id="qr" width="400" height="400"></canvas></div>
-      <p class="big" id="showBig"></p>
+      <div class="qrwrap"><canvas id="qr" width="1" height="1"></canvas></div>
+      <p class="big" id="showBig">Line up</p>
       <p class="lede" id="showSmall"></p>
-      <div class="speed" role="group" aria-label="Beam speed">
-        <button data-fps="4">Steady</button><button data-fps="8" aria-pressed="true">Quick</button><button data-fps="14">Fast</button>
+      <div class="opts">
+        <div class="opt"><span id="sizeLbl">Code size</span><div class="seg" id="sizeSeg" role="group" aria-labelledby="sizeLbl"></div></div>
+        <div class="opt"><span id="speedLbl">Speed</span><div class="seg" id="speedSeg" role="group" aria-labelledby="speedLbl"></div></div>
       </div>
+      <button class="btn primary" id="go">Start beaming</button>
     </div>
 
     <div id="vCatch" hidden>
-      <div class="cam" id="camBox"><video id="video" playsinline muted></video></div>
-      <p class="big" id="catchBig">Waiting for a beam</p>
-      <p class="lede" id="catchSmall">Hold the camera so the moving code fills the yellow square.</p>
-      <div class="cells" id="cells" aria-hidden="true"></div>
+      <div class="cam" id="cam"><video id="video" playsinline muted></video></div>
+      <p class="big" id="catchBig">Looking for a code</p>
+      <p class="lede" id="catchSmall"></p>
+      <div id="caughtText" class="caught-text" hidden></div>
+      <ul class="got" id="got" hidden></ul>
+      <button class="btn primary" id="saveAll" hidden>Save all</button>
     </div>
-
-    <div id="vCaught" class="caught" hidden></div>
   </div>
 </div>
 
 <script src="lib/qrcode.js"></script>
+<script src="lib/fountain.js"></script>
+<script src="lib/beam.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -275,7 +292,7 @@ $('list').onclick = e => { const id = e.target.dataset.id; if (id != null) copy(
 function standalone() {
   setStatus('No link', 'Beam text and small files from this screen to another camera, or catch them here.');
   $('howto').hidden = false;
-  $('sendFiles').textContent = 'Beam a file';
+  $('sendFiles').textContent = 'Beam files';
   $('sendFiles').onclick = () => $('pickBeam').click();
   $('sendText').textContent = 'Beam';
   $('beamBtn').textContent = 'Catch';
@@ -286,7 +303,7 @@ function standalone() {
 let queue = [], busy = false, total = 0;
 function enqueue(files) {
   if (!files.length) return;
-  if (!linked) return beamFile(files[0]);
+  if (!linked) return beamFiles(files);
   queue.push(...files); total += files.length; if (!busy) next();
 }
 function band(frac, big, small) {
@@ -315,7 +332,7 @@ function next() {
 }
 $('sendFiles').onclick = () => $('pick').click();
 $('pick').onchange = e => { enqueue([...e.target.files]); e.target.value = ''; };
-$('pickBeam').onchange = e => { if (e.target.files[0]) beamFile(e.target.files[0]); e.target.value = ''; };
+$('pickBeam').onchange = e => { if (e.target.files.length) beamFiles([...e.target.files]); e.target.value = ''; };
 
 let dragDepth = 0;
 addEventListener('dragenter', e => { if (e.dataTransfer.types.includes('Files')) { dragDepth++; $('drop').hidden = false; } });
@@ -336,39 +353,15 @@ $('txt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDef
 $('sendText').onclick = sendText;
 
 // ---- Beam ----
-// Frame: "LB1:<id>:<index>:<total>:<base45>" in QR alphanumeric mode. Frame 0 is JSON metadata.
-// Same format as `lob beam` in the terminal (beam.go); keep CHUNK in step.
-const B45 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:', CHUNK = 450;
-function b45enc(b) {
-  let s = '';
-  for (let i = 0; i + 1 < b.length; i += 2) { const n = b[i] * 256 + b[i + 1]; s += B45[n % 45] + B45[(n / 45 | 0) % 45] + B45[n / 2025 | 0]; }
-  if (b.length % 2) { const n = b[b.length - 1]; s += B45[n % 45] + B45[n / 45 | 0]; }
-  return s;
-}
-function b45dec(s) {
-  const out = new Uint8Array(Math.floor(s.length / 3) * 2 + (s.length % 3 ? 1 : 0)); let o = 0;
-  for (let i = 0; i < s.length; i += 3) {
-    const c = B45.indexOf(s[i]), d = B45.indexOf(s[i + 1]);
-    if (i + 2 < s.length) { const n = c + d * 45 + B45.indexOf(s[i + 2]) * 2025; out[o++] = n >> 8; out[o++] = n & 255; }
-    else out[o++] = c + d * 45;
-  }
-  return out;
-}
-function frames(name, mime, data, text) {
-  const id = Array.from(crypto.getRandomValues(new Uint8Array(4)), v => B45[v % 36]).join('');
-  const n = 1 + Math.ceil(data.length / CHUNK);
-  const meta = new TextEncoder().encode(JSON.stringify({ n: name, s: data.length, m: mime, t: text }));
-  const out = [`LB1:${id}:0:${n}:${b45enc(meta)}`];
-  for (let i = 1; i < n; i++) out.push(`LB1:${id}:${i}:${n}:${b45enc(data.subarray((i - 1) * CHUNK, i * CHUNK))}`);
-  return out;
-}
-
-let view = '', timer = 0, fps = 8, wake = null, stream = null, scanning = false;
-function show(v) { for (const k of ['vChoose', 'vShow', 'vCatch', 'vCaught']) $(k).hidden = k !== v; view = v; }
+// Protocol and fountain code live in lib/beam.js and lib/fountain.js (mirrored by beam.go).
+const SIZE_OPTS = [20, 27, 33, 40], SPEED_OPTS = [5, 10, 15, 20, 30], MAX_BEAM = 32 * 1024 * 1024;
+let view = '', wake = null, stream = null, scanning = false, raf = 0;
+let size = +(localStorage.lobSize || 27), speed = +(localStorage.lobSpeed || 15);
+function show(v) { for (const k of ['vChoose', 'vShow', 'vCatch']) $(k).hidden = k !== v; view = v; }
 function openSheet() { $('sheet').hidden = false; show('vChoose'); $('closeSheet').focus(); }
 function closeSheet() { stopAll(); $('sheet').hidden = true; $('beamBtn').focus(); }
 function stopAll() {
-  clearTimeout(timer); timer = 0; scanning = false;
+  cancelAnimationFrame(raf); raf = 0; scanning = false; streaming = false;
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   if (wake) { wake.release().catch(() => {}); wake = null; }
 }
@@ -378,122 +371,216 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden)
 $('cFile').onclick = () => $('pickBeam').click();
 $('cText').onclick = () => { const v = $('txt').value.trim(); if (v) beamText(v); else { closeSheet(); $('txt').focus(); note('Type the text first, then tap Beam.'); } };
 $('cCatch').onclick = catchStart;
-document.querySelector('.speed').onclick = e => {
-  const f = +e.target.dataset.fps; if (!f) return; fps = f;
-  document.querySelectorAll('.speed button').forEach(b => b.setAttribute('aria-pressed', b === e.target));
-  beamInfo();
-};
 
-let beamList = [], beamName = '';
-function beamText(t) { beamStart(frames('text', 'text/plain', new TextEncoder().encode(t), true), 'your text'); }
-async function beamFile(f) {
-  if (f.size > 20 * 1024 * 1024) return note(`${f.name} is ${human(f.size)}, too big to beam. Connect a cable and send it with lob instead.`, true);
-  beamStart(frames(f.name, f.type, new Uint8Array(await f.arrayBuffer()), false), f.name);
+// Sending: line up on a still code first, then stream codes in step with the display.
+let payload = null, sender = null, streaming = false, hz = 60;
+function seg(el, opts, cur, label, pick) {
+  el.innerHTML = opts.map(o => `<button data-v="${o}" aria-pressed="${o === cur}">${label(o)}</button>`).join('');
+  el.onclick = e => { const v = +e.target.dataset.v; if (!v || e.target.disabled) return; el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.target)); pick(v); };
 }
-function beamInfo() {
-  const secs = Math.ceil(beamList.length / fps);
-  $('showSmall').textContent = `Beaming ${beamName}. One full loop takes ${secs < 90 ? secs + ' s' : Math.round(secs / 60) + ' min'}. It repeats until the other side has every frame. Keep this screen bright.`;
+const kb = v => (Beam.SIZES[v] / 1024).toFixed(1).replace('.0', '') + ' KB';
+function beamText(t) { beamPrepare([{ name: 'text', mime: 'text/plain', data: new TextEncoder().encode(t) }], true); }
+async function beamFiles(list) {
+  const total = list.reduce((a, f) => a + f.size, 0);
+  if (total > MAX_BEAM) return note(`That's ${human(total)}, more than beam can carry (${human(MAX_BEAM)}). Connect a cable and send it with lob instead.`, true);
+  if (list.length > 200) return note('Beam takes up to 200 files at once.', true);
+  const files = await Promise.all(list.map(async f => ({ name: f.name, mime: f.type, data: new Uint8Array(await f.arrayBuffer()) })));
+  beamPrepare(files, false);
 }
-async function beamStart(list, name) {
+function beamPrepare(files, text) {
   stopAll(); $('sheet').hidden = false; show('vShow');
-  beamList = list; beamName = name; beamInfo();
-  try { wake = await navigator.wakeLock?.request('screen'); } catch {}
-  let k = 0, i = 0;
+  payload = { files, text, bytes: files.reduce((a, f) => a + f.data.length, 0) };
+  seg($('sizeSeg'), SIZE_OPTS, size, kb, v => { size = localStorage.lobSize = v; align(); });
+  seg($('speedSeg'), SPEED_OPTS, speed, v => v + '/s', v => { speed = localStorage.lobSpeed = v; info(); });
+  navigator.wakeLock?.request('screen').then(w => wake = w, () => {});
+  align();
+}
+// Still code: the same size as every streamed code, and it tells the catcher what is coming.
+function align() {
+  sender = Beam.Sender(payload.files, size, payload.text);
+  still();
+}
+// Pausing keeps the same stream, so the catcher keeps what it has.
+function still() {
+  streaming = false; cancelAnimationFrame(raf);
+  draw(sender.meta(0));
+  $('showBig').textContent = sender.shown() ? 'Paused' : 'Line up';
+  $('go').textContent = sender.shown() ? 'Resume' : 'Start beaming';
+  $('sizeSeg').querySelectorAll('button').forEach(b => b.disabled = sender.shown() > 0); // a new size is a new stream
+  info();
+  measureHz();
+}
+function info() {
+  const what = payload.text ? 'Your text' : payload.files.length === 1 ? `${payload.files[0].name}, ${human(payload.bytes)}` : `${payload.files.length} files, ${human(payload.bytes)}`;
+  const rate = shownRate() * sender.bytesPerCode, secs = Math.ceil(sender.totalK * 25 / 24 / shownRate());
+  const t = secs < 90 ? secs + ' s' : Math.round(secs / 60) + ' min';
+  $('showSmall').textContent = streaming
+    ? `${what}. Codes keep coming, each one new, until you stop. Stop when the other side says Caught.`
+    : `${what}. Hold the other camera on this code until it says Lined up, then start. At ${shownRate()} codes a second that's ${human(rate)}/s, about ${t} if every code is read.`;
+}
+// Codes change only on display refreshes and stay up for a whole number of them, so a camera
+// never catches half of one code over half of the next.
+const hold = () => Math.max(1, Math.round(hz / speed));
+const shownRate = () => Math.round(hz / hold());
+function measureHz() {
+  const t = []; let last = 0;
+  const tick = now => { if (last) t.push(now - last); last = now; if (t.length < 40 && !streaming && view === 'vShow') requestAnimationFrame(tick); else if (t.length >= 20) { t.sort((a, b) => a - b); hz = Math.round(1000 / t[t.length >> 1]); info(); } };
+  requestAnimationFrame(tick);
+}
+$('go').onclick = () => {
+  if (streaming) return still();
+  streaming = true;
+  $('go').textContent = 'Pause';
+  $('sizeSeg').querySelectorAll('button').forEach(b => b.disabled = true);
+  info();
+  let n = 0, nextText = sender.next(), img = render(nextText);
   const tick = () => {
-    // Frame 0 (what is coming) returns every 8 frames so a late camera starts quickly.
-    let f;
-    if (list.length === 1 || k % 8 === 0) f = 0; else { i = i % (list.length - 1) + 1; f = i; }
-    k++;
-    drawQR(list[f]);
-    $('showBig').textContent = `${f + 1} / ${list.length}`;
-    timer = setTimeout(tick, 1000 / fps);
+    if (!streaming) return;
+    if (n++ % hold() === 0) {
+      paint(img);
+      const pct = Math.min(100, Math.round(100 * sender.shown() / (sender.totalK * 25 / 24)));
+      $('showBig').textContent = pct < 100 ? pct + '%' : 'Repeating';
+      img = render(sender.next()); // ready before the next refresh
+    }
+    raf = requestAnimationFrame(tick);
   };
-  tick();
+  raf = requestAnimationFrame(tick);
+};
+// A frame becomes an ImageData of one pixel per module plus a 4-module quiet zone.
+function render(text) {
+  const q = qrcode(size, 'L'); q.addData(text, 'Alphanumeric'); q.makeWithMask(2);
+  const n = q.getModuleCount(), s = n + 8, im = new ImageData(s, s), px = new Uint32Array(im.data.buffer);
+  px.fill(0xFFFFFFFF);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) px[(y + 4) * s + x + 4] = 0xFF000000;
+  return im;
 }
-function drawQR(text) {
-  const q = qrcode(0, 'L'); q.addData(text, 'Alphanumeric'); q.make();
-  const n = q.getModuleCount(), c = $('qr'), px = Math.floor(c.width / (n + 4)), off = (c.width - px * n) / 2, g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(off + x * px, off + y * px, px, px);
-}
+function paint(im) { const c = $('qr'); if (c.width !== im.width) c.width = c.height = im.width; c.getContext('2d').putImageData(im, 0, 0); }
+function draw(text) { paint(render(text)); }
 
-// Catch: camera -> QR frames -> file
-let got = null;
+// Catching: camera frames -> QR text -> fountain decoder.
+let rx = null, last = { t: 0, reads: 0, fresh: 0 }, rates = { reads: 0, fresh: 0 }, uiAt = 0, saved = new Set();
 async function catchStart() {
-  stopAll(); $('sheet').hidden = false; show('vCatch'); got = null; $('cells').innerHTML = '';
-  $('catchBig').textContent = 'Waiting for a beam';
+  stopAll(); $('sheet').hidden = false; show('vCatch');
+  rx = new Beam.Receiver(); saved = new Set(); last = { t: performance.now(), reads: 0, fresh: 0 }; rates = { reads: 0, fresh: 0 };
+  $('got').hidden = $('saveAll').hidden = $('caughtText').hidden = true; $('cam').className = 'cam';
+  $('catchBig').textContent = 'Looking for a code';
+  $('catchSmall').textContent = 'Point the camera at the other screen so its code fills the yellow square.';
   if (!isSecureContext || !navigator.mediaDevices) {
     $('catchBig').textContent = 'Camera unavailable';
     $('catchSmall').textContent = 'Browsers only allow the camera on https pages or on the computer running lob (localhost). Catch from the lob app at fordpepper.github.io/lob instead. It works offline once opened.';
     return;
   }
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
-  } catch (e) {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } } });
+  } catch {
     $('catchBig').textContent = 'No camera access';
     $('catchSmall').textContent = 'Allow the camera for this page in the browser settings, then tap Catch again.';
     return;
   }
   const v = $('video'); v.srcObject = stream; await v.play();
-  const detect = await decoder();
+  navigator.wakeLock?.request('screen').then(w => wake = w, () => {});
   scanning = true;
-  const loop = async () => {
-    if (!scanning) return;
-    try { const t = await detect(v); if (t) take(t); } catch {}
-    if (scanning) requestAnimationFrame(loop);
-  };
-  loop();
+  scan(v, await decoder());
 }
+// zxing-cpp (WebAssembly) in a pool of workers; each takes the newest camera frame when free.
+// It reads big dense codes that browser decoders give up on, in a few milliseconds each.
 async function decoder() {
-  if ('BarcodeDetector' in window) {
-    try {
-      if ((await BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
-        const bd = new BarcodeDetector({ formats: ['qr_code'] });
-        return async v => (await bd.detect(v))[0]?.rawValue;
-      }
-    } catch {}
-  }
-  if (!window.jsQR) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/jsQR.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
-  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-  return async v => {
-    // Scan the centre square at a size jsQR handles quickly.
-    const s = Math.min(v.videoWidth, v.videoHeight); if (!s) return;
-    const d = Math.min(s, 720); c.width = c.height = d;
-    g.drawImage(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, d, d);
-    return jsQR(g.getImageData(0, 0, d, d).data, d, d, { inversionAttempts: 'dontInvert' })?.data;
+  const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)), pool = [];
+  for (let i = 0; i < n; i++) pool.push(new Worker('lib/qrworker.js'));
+  const free = pool.slice();
+  return {
+    slots: n,
+    run: async v => {
+      const s = Math.min(v.videoWidth, v.videoHeight); if (!s || !free.length) return [];
+      // The centre square, where the yellow frame is; full camera resolution.
+      const bmp = await createImageBitmap(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s);
+      const w = free.pop();
+      return new Promise(done => {
+        w.onmessage = e => { free.push(w); done(e.data ? [e.data] : []); };
+        w.postMessage(bmp, [bmp]);
+      });
+    },
+    stop: () => pool.forEach(w => w.terminate()),
   };
+}
+function scan(v, dec) {
+  let busy = 0;
+  const frame = () => {
+    if (!scanning) { dec.stop?.(); return; }
+    if (busy < dec.slots) {
+      busy++;
+      dec.run(v).then(texts => { busy--; for (const t of texts) take(t); }, () => busy--);
+    }
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(frame); else raf = requestAnimationFrame(frame);
+  };
+  frame();
 }
 function take(t) {
-  const m = /^LB1:([0-9A-Z]{4}):(\d+):(\d+):([0-9A-Z $%*+\-./:]*)$/.exec(t); if (!m) return;
-  const [, id, i, n] = m, idx = +i, tot = +n;
-  if (!got || got.id !== id) {
-    got = { id, n: tot, parts: new Array(tot), have: 0, t0: performance.now() };
-    $('cells').innerHTML = '<i></i>'.repeat(tot);
-  }
-  if (got.parts[idx] || idx >= got.n) return;
-  got.parts[idx] = b45dec(m[4]); got.have++;
-  $('cells').children[idx].className = 'got';
-  if (idx === 0) got.meta = JSON.parse(new TextDecoder().decode(got.parts[0]));
-  const what = got.meta ? (got.meta.t ? 'text' : `${got.meta.n}, ${human(got.meta.s)}`) : 'Reading';
-  $('catchBig').textContent = `${got.have} / ${got.n}`;
-  $('catchSmall').textContent = `${what}. Missed frames come round again, so just keep holding.`;
-  if (got.have === got.n) finish();
+  if (!rx.take(t)) return;
+  if (rx.done()) { scanning = false; if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } updateCatch(true); return; }
+  updateCatch(false);
 }
-function finish() {
-  stopAll();
-  const { meta, parts } = got, data = new Uint8Array(meta.s); let o = 0;
-  for (let i = 1; i < parts.length; i++) { data.set(parts[i], o); o += parts[i].length; }
-  const box = $('vCaught'); show('vCaught');
-  if (meta.t) {
-    const t = new TextDecoder().decode(data);
-    box.innerHTML = `<p class="big">Caught</p><p>${linkify(esc(t))}</p><div class="acts"><button class="btn primary" id="cCopy">Copy</button><button class="btn" id="cAgain">Catch another</button></div>`;
-    $('cCopy').onclick = e => copy(t, e.target);
+function updateCatch(force) {
+  const now = performance.now();
+  if (now - last.t > 1000) { rates = { reads: (rx.reads - last.reads) * 1000 / (now - last.t), fresh: (rx.fresh - last.fresh) * 1000 / (now - last.t) }; last = { t: now, reads: rx.reads, fresh: rx.fresh }; }
+  if (!force && now - uiAt < 200) return;
+  uiAt = now;
+  const files = rx.files(), m = rx.meta;
+  $('cam').className = 'cam' + (rx.reads ? ' locked' : '');
+  if (!m) { $('catchBig').textContent = 'Lined up'; $('catchSmall').textContent = 'Reading the code. Hold still a moment.'; return; }
+  const total = files.reduce((a, f) => a + f.size, 0), have = files.reduce((a, f) => a + f.have * f.size, 0) / (total || 1);
+  const what = m.t ? 'Text' : files.length === 1 ? `${files[0].name}, ${human(total)}` : `${files.length} files, ${human(total)}`;
+  const rate = rates.reads ? `Reading ${Math.round(rates.reads)} codes a second. ` : '';
+  if (rx.done()) {
+    $('catchBig').textContent = 'Caught';
+    $('catchSmall').textContent = `${what}. Stop beaming on the other screen.`;
+  } else if (!rx.fresh) {
+    $('catchBig').textContent = 'Lined up';
+    $('catchSmall').textContent = `${what} on the way. ${rate}Start beaming on the other screen.`;
   } else {
-    const url = URL.createObjectURL(new Blob([data], { type: meta.m || 'application/octet-stream' }));
-    box.innerHTML = `<p class="big">Caught</p><p>${esc(meta.n)}, ${human(meta.s)}</p><div class="acts"><a class="btn primary" style="display:grid;place-items:center;text-decoration:none" href="${url}" download="${esc(meta.n)}">Save file</a><button class="btn" id="cAgain">Catch another</button></div>`;
+    $('catchBig').textContent = Math.floor(100 * have) + '%';
+    $('catchSmall').textContent = `${what}. ${rate}Missed codes don't matter: every code is new, so just keep holding.`;
   }
-  $('cAgain').onclick = catchStart;
+  if (m.t) {
+    if (rx.done()) {
+      const t = new TextDecoder().decode(rx.bytes(0));
+      $('caughtText').hidden = false;
+      $('caughtText').innerHTML = `<p>${linkify(esc(t))}</p><div class="acts"><button class="btn primary" id="cCopy">Copy</button><button class="btn" id="cAgain">Catch another</button></div>`;
+      $('cCopy').onclick = e => copy(t, e.target); $('cAgain').onclick = catchStart;
+    }
+    return;
+  }
+  // Rows are built once and updated in place, so a Save button never moves under a finger.
+  const ul = $('got'); ul.hidden = false;
+  if (ul.children.length !== files.length) ul.innerHTML = files.map(f => `<li><span class="name">${esc(f.name)}</span><button class="btn" data-i="${f.i}" hidden></button><span class="size"></span><span class="bar"><i></i></span></li>`).join('');
+  files.forEach((f, k) => {
+    const li = ul.children[k], btn = li.querySelector('button'), bar = li.querySelector('.bar');
+    const state = f.done ? (saved.has(f.i) ? 'saved' : 'done') : f.have > 0 ? 'part' : 'none';
+    if (li.dataset.state !== state) {
+      li.dataset.state = state;
+      btn.hidden = state === 'none';
+      btn.className = 'btn' + (state === 'done' ? ' primary' : '');
+      btn.textContent = { saved: 'Saved', done: 'Save', part: 'Save part' }[state] || '';
+      if (state === 'part') btn.dataset.part = '1'; else delete btn.dataset.part;
+      bar.classList.toggle('full', f.done);
+    }
+    li.querySelector('.size').textContent = human(f.size) + (f.done ? '' : `, ${Math.floor(f.have * 100)}%`);
+    bar.firstChild.style.width = f.have * 100 + '%';
+  });
+  $('saveAll').hidden = !(rx.done() && files.length > 1);
 }
+function saveFile(i, part) {
+  const f = rx.files()[i], data = rx.bytes(i);
+  if (part && !data.length) return note('Nothing from the start of that file is in yet.');
+  const name = part ? f.name.replace(/(\.[^.]*)?$/, m => ` (first ${human(data.length)})${m}`) : f.name;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type: f.mime || 'application/octet-stream' }));
+  a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  if (!part) { saved.add(i); updateCatch(true); }
+}
+$('got').onclick = e => { const b = e.target.closest('button'); if (b) saveFile(+b.dataset.i, !!b.dataset.part); };
+$('saveAll').onclick = async () => { for (const f of rx.files()) { saveFile(f.i); await new Promise(r => setTimeout(r, 400)); } };
 
 if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');

@@ -1,28 +1,36 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"rsc.io/qr"
 )
 
-// A full data frame must stay a QR version phones read easily off a screen.
+// Every frame of a stream has the same length, so every code is the same QR version.
 func TestBeamFrameSize(t *testing.T) {
-	fr := beamFrames("x.bin", "", bytes.Repeat([]byte{0xff}, beamChunk*3), false)
-	for _, f := range fr {
-		c, err := qr.Encode(f, qr.L)
+	for v := range beamSizes {
+		s, err := newSender([]beamFile{{"a", "", []byte("hi")}, {"b", "", make([]byte, 50000)}}, v, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v := (c.Size - 17) / 4; v > 15 {
-			t.Fatalf("frame is QR version %d", v)
+		for i := range 60 {
+			f := s.next()
+			if i == 0 {
+				f = s.meta[0]
+			}
+			c, err := qr.Encode(f, qr.L)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := (c.Size - 17) / 4; got != v {
+				t.Fatalf("v%d frame %d came out as version %d", v, i, got)
+			}
 		}
 	}
-	t.Logf("version %d, %d frames", (func() int { c, _ := qr.Encode(fr[1], qr.L); return (c.Size - 17) / 4 })(), len(fr))
 }
 
 func TestBase45(t *testing.T) {
@@ -34,20 +42,29 @@ func TestBase45(t *testing.T) {
 	}
 }
 
-// LOB_DUMP=dir writes terminal-beam frames as PNGs plus the source bytes, for decoding with the web catcher.
+// LOB_DUMP=dir writes a terminal beam's frames (text, and a few as PNG) plus the source files,
+// so the web catcher can be checked against them.
 func TestDumpFrames(t *testing.T) {
 	dir := os.Getenv("LOB_DUMP")
 	if dir == "" {
 		t.Skip()
 	}
-	data := make([]byte, 3000)
-	for i := range data {
-		data[i] = byte(i * 7 % 251)
+	a := []byte(strings.Repeat("terminal beam ", 400))
+	b := make([]byte, 70000)
+	for i := range b {
+		b[i] = byte(i * 13 % 251)
 	}
-	os.WriteFile(filepath.Join(dir, "src.bin"), data, 0o644)
-	for i, f := range beamFrames("src.bin", "", data, false) {
+	os.WriteFile(filepath.Join(dir, "a.txt"), a, 0o644)
+	os.WriteFile(filepath.Join(dir, "b.bin"), b, 0o644)
+	s, _ := newSender([]beamFile{{"a.txt", "text/plain", a}, {"b.bin", "", b}}, 27, false)
+	var frames []string
+	for range 200 {
+		frames = append(frames, s.next())
+	}
+	os.WriteFile(filepath.Join(dir, "frames.txt"), []byte(strings.Join(frames, "\n")), 0o644)
+	for i, f := range frames[:3] {
 		c, _ := qr.Encode(f, qr.L)
-		c.Scale = 6
-		os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%02d.png", i)), c.PNG(), 0o644)
+		c.Scale = 5
+		os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%d.png", i)), c.PNG(), 0o644)
 	}
 }

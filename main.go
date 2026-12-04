@@ -76,14 +76,14 @@ func main() {
 	host := flag.String("host", "", "address to show in the link (auto-detected)")
 	flag.Usage = func() {
 		fmt.Fprint(os.Stderr, `usage: lob [-o dir] [-p port] [files or folders to offer...]
-       lob beam [-fps n] file        (or: lob beam -t "text")
+       lob beam [-size 20] [-fps 10] files...   (or: lob beam -t "text")
 
 lob shares over any link to another device, no internet or Wi-Fi needed:
   USB      plug the phone in, turn on Settings > Hotspot & tethering > USB tethering
   Bluetooth  pair, then turn on Bluetooth tethering on the phone and connect to it
   Wi-Fi / hotspot / Ethernet also work.
 Open the printed link or scan the QR. Type a line here and press Enter to send it as text.
-With no link at all, "lob beam" plays a file as animated QR codes for a phone camera to catch.
+With no link at all, "lob beam" streams files as QR codes for a phone camera to catch.
 
 `)
 		flag.PrintDefaults()

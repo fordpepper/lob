@@ -421,6 +421,12 @@ var qrcode = function() {
       return _moduleCount;
     };
 
+    // lob: fixed mask, skipping the 8-way mask search (needs a fixed type number). Beam frames
+    // are random-looking data, so any mask reads fine and encoding gets several times faster.
+    _this.makeWithMask = function(mask) {
+      makeImpl(false, mask);
+    };
+
     _this.make = function() {
       if (_typeNumber < 1) {
         var typeNumber = 1;
