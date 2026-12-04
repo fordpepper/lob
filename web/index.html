@@ -584,6 +584,9 @@ $('saveAll').onclick = async () => { for (const f of rx.files()) { saveFile(f.i)
 
 if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');
+  // The site-wide helper makes "fordpepper.github.io/lob" (no slash) open offline too:
+  // this page's own worker only covers /lob/.
+  if (location.hostname === 'fordpepper.github.io') navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   // Ask the browser not to evict the offline copy when storage runs low.
   navigator.storage?.persist?.();
 }

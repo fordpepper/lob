@@ -1,7 +1,7 @@
 // Offline cache for the installed (https) app. lob's own server never registers this.
 // Cache-first, forever: after the first visit nothing is fetched again. A new deploy only
 // takes effect when this file changes, so bump V whenever anything in FILES changes.
-const V = 'lob-3';
+const V = 'lob-4';
 const FILES = ['./', 'index.html', 'archivo.woff2', 'lib/qrcode.js', 'lib/fountain.js', 'lib/beam.js', 'lib/qrworker.js', 'lib/zxing-reader.js', 'lib/zxing_reader.wasm', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
